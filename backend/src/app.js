@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import healthRouter from './routes/health.routes.js';
 
 const app = express();
 
@@ -22,6 +23,8 @@ app.get('/', (_req, res) => {
     status: 'running',
   });
 });
+
+app.use('/api/health', healthRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Route not found' });
