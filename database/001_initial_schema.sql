@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS public.users (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+DROP TRIGGER IF EXISTS trg_users_updated_at ON public.users;
 CREATE TRIGGER trg_users_updated_at
   BEFORE UPDATE ON public.users
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -57,6 +58,7 @@ CREATE TABLE IF NOT EXISTS public.clubs (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+DROP TRIGGER IF EXISTS trg_clubs_updated_at ON public.clubs;
 CREATE TRIGGER trg_clubs_updated_at
   BEFORE UPDATE ON public.clubs
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -90,6 +92,7 @@ CREATE INDEX IF NOT EXISTS idx_memberships_club_status
 CREATE INDEX IF NOT EXISTS idx_memberships_user
   ON public.memberships (user_id);
 
+DROP TRIGGER IF EXISTS trg_memberships_updated_at ON public.memberships;
 CREATE TRIGGER trg_memberships_updated_at
   BEFORE UPDATE ON public.memberships
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -114,6 +117,7 @@ CREATE TABLE IF NOT EXISTS public.surveys (
 CREATE INDEX IF NOT EXISTS idx_surveys_club_status
   ON public.surveys (club_id, status);
 
+DROP TRIGGER IF EXISTS trg_surveys_updated_at ON public.surveys;
 CREATE TRIGGER trg_surveys_updated_at
   BEFORE UPDATE ON public.surveys
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -152,6 +156,7 @@ CREATE TABLE IF NOT EXISTS public.events (
 CREATE INDEX IF NOT EXISTS idx_events_club_date
   ON public.events (club_id, event_date);
 
+DROP TRIGGER IF EXISTS trg_events_updated_at ON public.events;
 CREATE TRIGGER trg_events_updated_at
   BEFORE UPDATE ON public.events
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -176,6 +181,7 @@ CREATE INDEX IF NOT EXISTS idx_event_registrations_event
 CREATE INDEX IF NOT EXISTS idx_event_registrations_user
   ON public.event_registrations (user_id);
 
+DROP TRIGGER IF EXISTS trg_event_registrations_updated_at ON public.event_registrations;
 CREATE TRIGGER trg_event_registrations_updated_at
   BEFORE UPDATE ON public.event_registrations
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
