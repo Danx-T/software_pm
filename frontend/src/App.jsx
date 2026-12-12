@@ -10,6 +10,7 @@ import ClubDirectoryPage from './pages/clubs/ClubDirectoryPage.jsx';
 import StaffClubManagementPage from './pages/clubs/StaffClubManagementPage.jsx';
 import MyMembershipsPage from './pages/memberships/MyMembershipsPage.jsx';
 import BoardMembershipQueuePage from './pages/memberships/BoardMembershipQueuePage.jsx';
+import BoardSurveyBuilderPage from './pages/surveys/BoardSurveyBuilderPage.jsx';
 
 function ModulePlaceholder({ title, wbs, description }) {
   return (
@@ -131,11 +132,7 @@ export default function App() {
           path="/board/surveys"
           element={
             <ProtectedRoute allowedRoles={['board_member']}>
-              <ModulePlaceholder
-                wbs="4.2.1"
-                title="Anket Oluşturucu ve Sonuçlar"
-                description="Yalnızca Kulüp Yönetimi erişimi: 3 soru tipli anket oluşturma ve özet sonuçlar."
-              />
+              <BoardSurveyBuilderPage />
             </ProtectedRoute>
           }
         />
