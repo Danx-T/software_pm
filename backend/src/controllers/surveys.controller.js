@@ -509,3 +509,161 @@ export async function submitSurveyResponse(req, res, next) {
     return next(err);
   }
 }
+
+export function computeSurveySummary(survey, responses) {
+  const totalResponses = responses.length;
+  const questions = Array.isArray(survey.questions) ? survey.questions : [];
+
+  const questionSummaries = questions.map((q) => {
+    if (q.type === 'mcq') {
+      const countsMap = new Map();
+      for (const opt of q.options || []) {
+        countsMap.set(opt, 0);
+      }
+
+      let answeredCount = 0;
+      for (const row of responses) {
+        const val = row.answers?.[q.id];
+        if (val !== undefined && countsMap.has(val)) {
+          countsMap.set(val, countsMap.get(val) + 1);
+          answeredCount += 1;
+        }
+      }
+
+      const options = [...countsMap.entries()].map(([option, count]) => ({
+        option,
+        count,
+        percentage: answeredCount > 0 ? Number(((count / answeredCount) * 100).toFixed(1)) : 0,
+      }));
+
+      return {
+        id: q.id,
+        type: q.type,
+        prompt: q.prompt,
+        answered_count: answeredCount,
+        options,
+      };
+    }
+
+    if (q.type === 'rating') {
+      const min = q.min ?? 1;
+      const max = q.max ?? 5;
+      const distribution = {};
+      for (let v = min; v <= max; v += 1) {
+        distribution[v] = 0;
+      }
+
+      let sum = 0;
+      let count = 0;
+      for (const row of responses) {
+        const raw = row.answers?.[q.id];
+        const num = Number(raw);
+        if (Number.isInteger(num) && num >= min && num <= max) {
+          distribution[num] = (distribution[num] || 0) + 1;
+          sum += num;
+          count += 1;
+        }
+      }
+
+      return {
+        id: q.id,
+        type: q.type,
+        prompt: q.prompt,
+        min,
+        max,
+        answered_count: count,
+        average: count > 0 ? Number((sum / count).toFixed(2)) : null,
+        distribution,
+      };
+    }
+
+    // short_text (respects survey.is_anonymous strictly for KVKK)
+    const entries = [];
+    for (const row of responses) {
+      const val = row.answers?.[q.id];
+      if (typeof val === 'string' && val.trim().length > 0) {
+        entries.push({
+          text: val.trim(),
+          submitted_at: row.submitted_at,
+          ...(survey.is_anonymous
+            ? {}
+            : {
+                respondent: row.users
+                  ? { full_name: row.users.full_name, email: row.users.email }
+                  : null,
+              }),
+        });
+      }
+    }
+
+    return {
+      id: q.id,
+      type: q.type,
+      prompt: q.prompt,
+      answered_count: entries.length,
+      text_responses: entries,
+    };
+  });
+
+  return {
+    survey: {
+      id: survey.id,
+      club_id: survey.club_id,
+      title: survey.title,
+      description: survey.description,
+      is_anonymous: survey.is_anonymous,
+      status: survey.status,
+      published_at: survey.published_at,
+    },
+    total_responses: totalResponses,
+    questions: questionSummaries,
+  };
+}
+
+export async function getSurveySummary(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    const { id } = req.params;
+    const { data: survey, error: fetchError } = await supabaseAdmin
+      .from('surveys')
+      .select('id, club_id, title, description, is_anonymous, status, questions, published_at')
+      .eq('id', id)
+      .single();
+
+    if (fetchError || !survey) {
+      return res.status(404).json({ error: 'Survey not found' });
+    }
+
+    // Club-level isolation: board_member sees strictly own club; staff can view all clubs
+    if (
+      req.user.role === 'board_member' &&
+      (!req.user.board_club_id || survey.club_id !== req.user.board_club_id)
+    ) {
+      return res.status(403).json({
+        error: 'Access denied: you can only view summaries for your own club surveys',
+      });
+    }
+
+    // Never query user PII when survey is anonymous (KVKK privacy by design)
+    const selectCols = survey.is_anonymous
+      ? 'id, answers, submitted_at'
+      : 'id, answers, submitted_at, users:user_id(full_name, email)';
+
+    const { data: responses, error: respError } = await supabaseAdmin
+      .from('survey_responses')
+      .select(selectCols)
+      .eq('survey_id', id)
+      .order('submitted_at', { ascending: false });
+
+    if (respError) {
+      return res.status(500).json({ error: 'Failed to calculate summary', details: respError.message });
+    }
+
+    return res.json(computeSurveySummary(survey, responses || []));
+  } catch (err) {
+    return next(err);
+  }
+}

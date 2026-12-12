@@ -9,6 +9,7 @@ import {
   closeSurvey,
   listActiveSurveys,
   submitSurveyResponse,
+  getSurveySummary,
 } from '../controllers/surveys.controller.js';
 
 const router = Router();
@@ -21,6 +22,15 @@ router.post(
   requireRole(ROLES.STUDENT, ROLES.BOARD_MEMBER),
   requireValidUuidParam('id'),
   submitSurveyResponse
+);
+
+// Board (own club) & Staff (all clubs) summary calculation endpoint
+router.get(
+  '/:id/summary',
+  requireAuth,
+  requireRole(ROLES.BOARD_MEMBER, ROLES.STAFF),
+  requireValidUuidParam('id'),
+  getSurveySummary
 );
 
 // Club board survey authoring & publish workflow (strictly own club)
