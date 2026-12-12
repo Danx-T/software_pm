@@ -49,4 +49,39 @@ export async function apiRequest(path, { method = 'GET', body, headers = {} } = 
   return data;
 }
 
+export async function downloadAuthenticatedFile(path, fallbackFilename = 'export.csv') {
+  const token = getStoredToken();
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    let message = `Download failed (HTTP ${response.status})`;
+    try {
+      const errJson = await response.json();
+      if (errJson?.error) message = errJson.error;
+    } catch {
+      // Ignore parse error on non-JSON response
+    }
+    throw new Error(message);
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1] || fallbackFilename;
+
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
+
 export { API_BASE_URL };

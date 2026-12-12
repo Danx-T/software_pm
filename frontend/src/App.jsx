@@ -15,18 +15,7 @@ import StudentSurveysPage from './pages/surveys/StudentSurveysPage.jsx';
 import EventsListPage from './pages/events/EventsListPage.jsx';
 import MyRegistrationsPage from './pages/events/MyRegistrationsPage.jsx';
 import BoardEventsAttendancePage from './pages/events/BoardEventsAttendancePage.jsx';
-
-function ModulePlaceholder({ title, wbs, description }) {
-  return (
-    <main className="container page-content">
-      <section className="card">
-        <span className="badge">WBS {wbs}</span>
-        <h2 style={{ marginTop: '0.5rem' }}>{title}</h2>
-        <p className="text-muted">{description}</p>
-      </section>
-    </main>
-  );
-}
+import SummaryReportsPage from './pages/reports/SummaryReportsPage.jsx';
 
 function DashboardHome() {
   const { user } = useAuth();
@@ -164,11 +153,7 @@ export default function App() {
           path="/reports"
           element={
             <ProtectedRoute allowedRoles={['board_member', 'staff']}>
-              <ModulePlaceholder
-                wbs="4.4.1"
-                title="Özet Raporlar ve CSV Dışa Aktarım"
-                description="Katılım, üyelik ve anket özetleri ile Excel uyumlu UTF-8 BOM CSV indirme."
-              />
+              <SummaryReportsPage />
             </ProtectedRoute>
           }
         />
