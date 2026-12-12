@@ -11,6 +11,7 @@ import StaffClubManagementPage from './pages/clubs/StaffClubManagementPage.jsx';
 import MyMembershipsPage from './pages/memberships/MyMembershipsPage.jsx';
 import BoardMembershipQueuePage from './pages/memberships/BoardMembershipQueuePage.jsx';
 import BoardSurveyBuilderPage from './pages/surveys/BoardSurveyBuilderPage.jsx';
+import StudentSurveysPage from './pages/surveys/StudentSurveysPage.jsx';
 
 function ModulePlaceholder({ title, wbs, description }) {
   return (
@@ -120,11 +121,7 @@ export default function App() {
           path="/surveys"
           element={
             <ProtectedRoute allowedRoles={['student', 'board_member']}>
-              <ModulePlaceholder
-                wbs="4.2.1"
-                title="Aktif Anketler"
-                description="Yayınlanan kulüp anketlerini görüntüleyip tek seferlik yanıtlayın."
-              />
+              <StudentSurveysPage />
             </ProtectedRoute>
           }
         />
