@@ -1,5 +1,6 @@
 import { supabaseAdmin, isSupabaseConfigured } from '../config/supabase.js';
 import { computeSurveySummary } from './surveys.controller.js';
+import { buildUtf8BomCsv } from '../utils/csv.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -288,6 +289,102 @@ export async function getStaffOverviewReport(_req, res, next) {
       totals,
       clubs: clubRows,
     });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+const STATUS_TR_LABELS = {
+  active: 'Aktif',
+  pending: 'Beklemede',
+  rejected: 'Reddedildi',
+  inactive: 'Pasif',
+};
+
+function formatDateTr(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+}
+
+export async function exportMembersCsv(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    let targetClubId = null;
+
+    if (req.user.role === 'board_member') {
+      if (!req.user.board_club_id) {
+        return res.status(403).json({ error: 'No club assigned to this board account' });
+      }
+      const requested = typeof req.query.clubId === 'string' ? req.query.clubId.trim() : '';
+      if (requested && requested !== req.user.board_club_id) {
+        return res.status(403).json({
+          error: 'Access denied: board members can only export their own club member list',
+        });
+      }
+      targetClubId = req.user.board_club_id;
+    } else if (typeof req.query.clubId === 'string' && req.query.clubId.trim()) {
+      const requested = req.query.clubId.trim();
+      if (!UUID_REGEX.test(requested)) {
+        return res.status(400).json({ error: 'Invalid clubId query parameter' });
+      }
+      targetClubId = requested;
+    }
+
+    const statusParam = typeof req.query.status === 'string' ? req.query.status.trim() : 'active';
+
+    let query = supabaseAdmin
+      .from('memberships')
+      .select(
+        'id, status, applied_at, joined_at, clubs(name), users:user_id(full_name, email)'
+      )
+      .order('joined_at', { ascending: false });
+
+    if (targetClubId) {
+      query = query.eq('club_id', targetClubId);
+    }
+
+    if (statusParam !== 'all' && ['active', 'pending', 'rejected', 'inactive'].includes(statusParam)) {
+      query = query.eq('status', statusParam);
+    }
+
+    const { data: rows, error } = await query;
+    if (error) {
+      return res.status(500).json({ error: 'Failed to export member list', details: error.message });
+    }
+
+    const headers = [
+      'Kulüp Adı',
+      'Ad Soyad',
+      'E-posta',
+      'Durum',
+      'Başvuru Tarihi',
+      'Katılım Tarihi',
+    ];
+
+    const csvRows = (rows || []).map((m) => [
+      m.clubs?.name || '',
+      m.users?.full_name || '',
+      m.users?.email || '',
+      STATUS_TR_LABELS[m.status] || m.status,
+      formatDateTr(m.applied_at),
+      formatDateTr(m.joined_at),
+    ]);
+
+    const csvString = buildUtf8BomCsv(headers, csvRows);
+    const csvBuffer = Buffer.from(csvString, 'utf8');
+    const dateSlug = new Date().toISOString().slice(0, 10);
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="clubhub-uyeler-${dateSlug}.csv"`
+    );
+    return res.status(200).send(csvBuffer);
   } catch (err) {
     return next(err);
   }

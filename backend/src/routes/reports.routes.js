@@ -3,6 +3,7 @@ import { requireAuth, requireRole, ROLES } from '../middleware/auth.middleware.j
 import {
   getClubSummaryReport,
   getStaffOverviewReport,
+  exportMembersCsv,
 } from '../controllers/reports.controller.js';
 
 const router = Router();
@@ -17,5 +18,13 @@ router.get(
 
 // Staff-only cross-club campus overview (AC5)
 router.get('/overview', requireAuth, requireRole(ROLES.STAFF), getStaffOverviewReport);
+
+// Excel-compatible UTF-8 BOM CSV member list export (board: own club; staff: single or all clubs)
+router.get(
+  '/members/csv',
+  requireAuth,
+  requireRole(ROLES.BOARD_MEMBER, ROLES.STAFF),
+  exportMembersCsv
+);
 
 export default router;
