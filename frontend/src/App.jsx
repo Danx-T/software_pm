@@ -8,6 +8,8 @@ import SignupPage from './pages/auth/SignupPage.jsx';
 import AccountSettingsPage from './pages/auth/AccountSettingsPage.jsx';
 import ClubDirectoryPage from './pages/clubs/ClubDirectoryPage.jsx';
 import StaffClubManagementPage from './pages/clubs/StaffClubManagementPage.jsx';
+import MyMembershipsPage from './pages/memberships/MyMembershipsPage.jsx';
+import BoardMembershipQueuePage from './pages/memberships/BoardMembershipQueuePage.jsx';
 
 function ModulePlaceholder({ title, wbs, description }) {
   return (
@@ -101,11 +103,7 @@ export default function App() {
           path="/memberships"
           element={
             <ProtectedRoute allowedRoles={['student', 'board_member']}>
-              <ModulePlaceholder
-                wbs="4.1.2"
-                title="Üyeliklerim"
-                description="Kulüp başvurularınız ve aktif üyelik durumlarınız."
-              />
+              <MyMembershipsPage />
             </ProtectedRoute>
           }
         />
@@ -113,11 +111,7 @@ export default function App() {
           path="/board/members"
           element={
             <ProtectedRoute allowedRoles={['board_member']}>
-              <ModulePlaceholder
-                wbs="4.1.2"
-                title="Kulüp Üye ve Başvuru Yönetimi"
-                description="Yalnızca Kulüp Yönetimi erişimi: başvuru onay/red ve aktif üye listesi."
-              />
+              <BoardMembershipQueuePage />
             </ProtectedRoute>
           }
         />
