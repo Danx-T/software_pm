@@ -48,3 +48,24 @@
 - **Frozen Security & KVKK Architecture:** Supabase Managed Auth JWT verification, 3-role RBAC middleware (`student`, `board_member`, `staff`), club-level isolation (`board_club_id`), KVKK consent logging, and self-service account erasure (`erase_user_personal_data`) passed live E2E verification (`AC5`, `AC7`).
 - **Frozen Frontend Architecture:** React 18 + Vite + React Router v6 + `AuthContext` + responsive role-based `Navbar` and `ProtectedRoute` passing CI builds cleanly.
 - **Readiness for Sprint 3:** Squad splits cleanly into two parallel tracks (`MT + DD` on `4.2.1` Survey Engine; `DT + DD` on `4.3.1` Events & Attendance) before converging on `4.4.1` Reports & UTF-8 BOM CSV Export.
+
+---
+
+## Sprint 3 Review & "All 6 Modules Complete" Gate — Weeks 9–10 (Days 40–50)
+
+- **Sprint Goal:** Deliver the remaining 3 MVP modules (`4.2.1` Survey Engine, `4.3.1` Events & Attendance, `4.4.1` Summary Reports & UTF-8 BOM CSV Export) and pass the **Week 10 All 6 Modules Complete Gate** (`Day 50`).
+- **Planned vs. Completed:** `18 SP / 30h` planned → **`18 SP / 30h` completed (100%)**.
+- **Scope Discipline (`R-03`):** Zero out-of-scope features added; all 8 §4.5 exclusions respected.
+
+### Completed Work Packages & Pull Requests
+
+| WBS ID | Deliverable | Lead | Linked Issue | Merged Branch | Status |
+| --- | --- | --- | --- | --- | --- |
+| `4.2.1` | 3-Type JSONB Survey Creation, Publish, Single-Response Lock, Summary API & Dynamic Builder / Student Form UI | `MT` | `#10` (Closed) | `feat/4.2.1-survey-engine → dev` | Done |
+| `4.3.1` | Direct Event Creation, 1-Click Registration/Cancel, Attendance Checklist API & Full UI | `DT` | `#11` (Closed) | `feat/4.3.1-events-attendance → dev` | Done |
+| `4.4.1` | Live Board/Staff Reporting Queries, UTF-8 BOM Excel CSV Export & Summary Reports UI | `DD` | `#12` (Closed) | `feat/4.4.1-reports-csv → dev` | Done |
+
+### Risk `R-05` Pilot Testing Readiness (Week 10 Checkpoint)
+
+- Per Risk `R-05`, pilot usability trials in Week 12 (`WBS 5.2.1`) will be conducted with club board officers (`≥3` for `AC2`) and students / SEN4100 classmates (`≥5` for `AC3`) once the production pilot URL and End-User Guide (`WBS 6.1.1`) are live.
+- **Readiness for Sprint 4:** Feature freeze takes effect! No new features will be added in Weeks 11–12; squad transitions strictly to QA & 3-Role RBAC security testing (`5.1.1`), production cutover & End-User Guide (`6.1.1`), and live pilot usability trials (`5.2.1`).
