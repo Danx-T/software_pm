@@ -247,3 +247,265 @@ export async function updateDraftSurvey(req, res, next) {
     return next(err);
   }
 }
+
+export async function publishSurvey(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    const { id } = req.params;
+    const { data: existing, error: fetchError } = await supabaseAdmin
+      .from('surveys')
+      .select('id, club_id, status, questions')
+      .eq('id', id)
+      .single();
+
+    if (fetchError || !existing) {
+      return res.status(404).json({ error: 'Survey not found' });
+    }
+
+    if (!req.user.board_club_id || existing.club_id !== req.user.board_club_id) {
+      return res.status(403).json({ error: 'Access denied: you can only publish your own club surveys' });
+    }
+
+    if (existing.status === 'published') {
+      return res.status(409).json({ error: 'Survey is already published' });
+    }
+
+    if (existing.status === 'closed') {
+      return res.status(409).json({ error: 'Closed surveys cannot be republished' });
+    }
+
+    if (!Array.isArray(existing.questions) || existing.questions.length === 0) {
+      return res.status(400).json({ error: 'Cannot publish a survey with zero questions' });
+    }
+
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from('surveys')
+      .update({
+        status: 'published',
+        published_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select(
+        'id, club_id, title, description, is_anonymous, status, questions, published_at, created_at, updated_at'
+      )
+      .single();
+
+    if (updateError) {
+      return res.status(500).json({ error: 'Failed to publish survey', details: updateError.message });
+    }
+
+    return res.json({
+      message: 'Survey published successfully',
+      survey: updated,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function closeSurvey(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    const { id } = req.params;
+    const { data: existing, error: fetchError } = await supabaseAdmin
+      .from('surveys')
+      .select('id, club_id, status')
+      .eq('id', id)
+      .single();
+
+    if (fetchError || !existing) {
+      return res.status(404).json({ error: 'Survey not found' });
+    }
+
+    if (!req.user.board_club_id || existing.club_id !== req.user.board_club_id) {
+      return res.status(403).json({ error: 'Access denied: you can only close your own club surveys' });
+    }
+
+    if (existing.status === 'closed') {
+      return res.status(409).json({ error: 'Survey is already closed' });
+    }
+
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from('surveys')
+      .update({ status: 'closed' })
+      .eq('id', id)
+      .select(
+        'id, club_id, title, description, is_anonymous, status, questions, published_at, created_at, updated_at'
+      )
+      .single();
+
+    if (updateError) {
+      return res.status(500).json({ error: 'Failed to close survey', details: updateError.message });
+    }
+
+    return res.json({
+      message: 'Survey closed successfully',
+      survey: updated,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function listActiveSurveys(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    const { data: surveys, error } = await supabaseAdmin
+      .from('surveys')
+      .select(
+        'id, club_id, title, description, is_anonymous, status, questions, published_at, clubs(id, name)'
+      )
+      .eq('status', 'published')
+      .order('published_at', { ascending: false });
+
+    if (error) {
+      return res.status(500).json({ error: 'Failed to load active surveys', details: error.message });
+    }
+
+    const { data: userResponses } = await supabaseAdmin
+      .from('survey_responses')
+      .select('survey_id, submitted_at')
+      .eq('user_id', req.user.id);
+
+    const submittedMap = new Map();
+    for (const r of userResponses || []) {
+      submittedMap.set(r.survey_id, r.submitted_at);
+    }
+
+    const enriched = (surveys || []).map((s) => ({
+      ...s,
+      already_submitted: submittedMap.has(s.id),
+      submitted_at: submittedMap.get(s.id) || null,
+    }));
+
+    return res.json({ surveys: enriched });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+function validateSurveyAnswers(questions, rawAnswers) {
+  if (!rawAnswers || typeof rawAnswers !== 'object' || Array.isArray(rawAnswers)) {
+    return { error: 'Answers must be an object keyed by question id' };
+  }
+
+  const sanitized = {};
+
+  for (const q of questions) {
+    const val = rawAnswers[q.id];
+    const isEmpty = val === undefined || val === null || String(val).trim() === '';
+
+    if (isEmpty) {
+      if (q.required) {
+        return { error: `Answer is required for question: "${q.prompt}"` };
+      }
+      continue;
+    }
+
+    if (q.type === 'mcq') {
+      const choice = String(val).trim();
+      if (!q.options.includes(choice)) {
+        return { error: `Invalid option selected for question: "${q.prompt}"` };
+      }
+      sanitized[q.id] = choice;
+    } else if (q.type === 'rating') {
+      const num = Number(val);
+      const min = q.min ?? 1;
+      const max = q.max ?? 5;
+      if (!Number.isInteger(num) || num < min || num > max) {
+        return { error: `Rating for "${q.prompt}" must be an integer between ${min} and ${max}` };
+      }
+      sanitized[q.id] = num;
+    } else {
+      const text = String(val).trim();
+      const maxLen = q.maxLength ?? 500;
+      if (text.length > maxLen) {
+        return { error: `Answer for "${q.prompt}" exceeds ${maxLen} characters` };
+      }
+      sanitized[q.id] = text;
+    }
+  }
+
+  return { answers: sanitized };
+}
+
+export async function submitSurveyResponse(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    const surveyId = req.params.id;
+    const { data: survey, error: fetchError } = await supabaseAdmin
+      .from('surveys')
+      .select('id, club_id, title, is_anonymous, status, questions')
+      .eq('id', surveyId)
+      .single();
+
+    if (fetchError || !survey) {
+      return res.status(404).json({ error: 'Survey not found' });
+    }
+
+    if (survey.status !== 'published') {
+      return res.status(409).json({ error: 'This survey is not currently accepting responses' });
+    }
+
+    // Server-side single-response check (paired with DB UNIQUE constraint uq_survey_responses_survey_user)
+    const { data: existingResponse } = await supabaseAdmin
+      .from('survey_responses')
+      .select('id')
+      .eq('survey_id', surveyId)
+      .eq('user_id', req.user.id)
+      .maybeSingle();
+
+    if (existingResponse) {
+      return res.status(409).json({
+        error: 'You have already submitted a response to this survey (one response per student)',
+      });
+    }
+
+    const { answers, error: ansError } = validateSurveyAnswers(
+      survey.questions || [],
+      req.body?.answers
+    );
+    if (ansError) {
+      return res.status(400).json({ error: ansError });
+    }
+
+    const { data: created, error: insertError } = await supabaseAdmin
+      .from('survey_responses')
+      .insert({
+        survey_id: surveyId,
+        user_id: req.user.id,
+        answers,
+      })
+      .select('id, survey_id, submitted_at')
+      .single();
+
+    if (insertError) {
+      if (insertError.code === '23505') {
+        return res.status(409).json({
+          error: 'Duplicate submission blocked: each student can answer a survey only once',
+        });
+      }
+      return res.status(400).json({ error: 'Failed to submit response', details: insertError.message });
+    }
+
+    return res.status(201).json({
+      message: 'Survey response submitted successfully',
+      response: created,
+      is_anonymous: survey.is_anonymous,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}

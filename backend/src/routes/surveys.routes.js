@@ -5,11 +5,25 @@ import {
   createSurvey,
   listBoardSurveys,
   updateDraftSurvey,
+  publishSurvey,
+  closeSurvey,
+  listActiveSurveys,
+  submitSurveyResponse,
 } from '../controllers/surveys.controller.js';
 
 const router = Router();
 
-// Club board survey authoring routes (WBS 4.2.1 — strictly own club)
+// Student & board active survey listing + one-time response submission (WBS 4.2.1)
+router.get('/active', requireAuth, listActiveSurveys);
+router.post(
+  '/:id/responses',
+  requireAuth,
+  requireRole(ROLES.STUDENT, ROLES.BOARD_MEMBER),
+  requireValidUuidParam('id'),
+  submitSurveyResponse
+);
+
+// Club board survey authoring & publish workflow (strictly own club)
 router.post('/', requireAuth, requireRole(ROLES.BOARD_MEMBER), createSurvey);
 router.get('/board', requireAuth, requireRole(ROLES.BOARD_MEMBER), listBoardSurveys);
 router.patch(
@@ -18,6 +32,20 @@ router.patch(
   requireRole(ROLES.BOARD_MEMBER),
   requireValidUuidParam('id'),
   updateDraftSurvey
+);
+router.patch(
+  '/:id/publish',
+  requireAuth,
+  requireRole(ROLES.BOARD_MEMBER),
+  requireValidUuidParam('id'),
+  publishSurvey
+);
+router.patch(
+  '/:id/close',
+  requireAuth,
+  requireRole(ROLES.BOARD_MEMBER),
+  requireValidUuidParam('id'),
+  closeSurvey
 );
 
 export default router;
