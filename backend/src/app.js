@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import healthRouter from './routes/health.routes.js';
 import authRouter from './routes/auth.routes.js';
+import clubsRouter from './routes/clubs.routes.js';
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.get('/', (_req, res) => {
 
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/clubs', clubsRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Route not found' });
