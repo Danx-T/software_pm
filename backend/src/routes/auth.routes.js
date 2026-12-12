@@ -1,9 +1,17 @@
 import { Router } from 'express';
 import { requireAuth, requireRole, ROLES } from '../middleware/auth.middleware.js';
+import { getKvkkNotice, signup, login, logout } from '../controllers/auth.controller.js';
 
 const router = Router();
 
-// Authenticated session & role profile check
+// Public auth & KVKK endpoints
+router.get('/kvkk-notice', getKvkkNotice);
+router.post('/signup', signup);
+router.post('/login', login);
+
+// Authenticated session & role endpoints
+router.post('/logout', requireAuth, logout);
+
 router.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
