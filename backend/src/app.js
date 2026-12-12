@@ -5,6 +5,7 @@ import healthRouter from './routes/health.routes.js';
 import authRouter from './routes/auth.routes.js';
 import clubsRouter from './routes/clubs.routes.js';
 import membershipsRouter from './routes/memberships.routes.js';
+import surveysRouter from './routes/surveys.routes.js';
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/clubs', clubsRouter);
 app.use('/api/memberships', membershipsRouter);
+app.use('/api/surveys', surveysRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Route not found' });
