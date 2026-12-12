@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import { requireAuth, requireRole, ROLES } from '../middleware/auth.middleware.js';
-import { getKvkkNotice, signup, login, logout } from '../controllers/auth.controller.js';
+import {
+  getKvkkNotice,
+  signup,
+  login,
+  logout,
+  deleteAccount,
+} from '../controllers/auth.controller.js';
 
 const router = Router();
 
@@ -9,8 +15,9 @@ router.get('/kvkk-notice', getKvkkNotice);
 router.post('/signup', signup);
 router.post('/login', login);
 
-// Authenticated session & role endpoints
+// Authenticated session, KVKK self-service deletion & role endpoints
 router.post('/logout', requireAuth, logout);
+router.delete('/account', requireAuth, deleteAccount);
 
 router.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user });

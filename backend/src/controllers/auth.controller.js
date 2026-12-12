@@ -162,3 +162,48 @@ export async function login(req, res, next) {
 export function logout(_req, res) {
   res.json({ message: 'Logged out successfully' });
 }
+
+export async function deleteAccount(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Authentication service is not configured' });
+    }
+
+    const confirmation = typeof req.body?.confirm === 'string' ? req.body.confirm.trim() : '';
+    if (confirmation !== 'DELETE') {
+      return res.status(400).json({
+        error: 'Confirmation required: send { "confirm": "DELETE" } to permanently erase your account',
+      });
+    }
+
+    const userId = req.user.id;
+
+    // 1. Erase personal data across all application tables via KVKK RPC function
+    const { error: rpcError } = await supabaseAdmin.rpc('erase_user_personal_data', {
+      target_user_id: userId,
+    });
+
+    if (rpcError) {
+      return res.status(500).json({
+        error: 'Failed to erase personal data records',
+        details: rpcError.message,
+      });
+    }
+
+    // 2. Permanently remove user from Supabase Auth
+    const { error: authDeleteError } = await supabaseAdmin.auth.admin.deleteUser(userId);
+    if (authDeleteError) {
+      return res.status(500).json({
+        error: 'Personal records erased, but auth identity deletion failed',
+        details: authDeleteError.message,
+      });
+    }
+
+    return res.json({
+      deleted: true,
+      message: 'Your account and personal data have been permanently deleted in accordance with KVKK.',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
