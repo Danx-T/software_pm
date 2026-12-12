@@ -241,3 +241,164 @@ export async function updateEvent(req, res, next) {
     return next(err);
   }
 }
+
+async function getLiveRegisteredCount(eventId) {
+  const { count } = await supabaseAdmin
+    .from('event_registrations')
+    .select('*', { count: 'exact', head: true })
+    .eq('event_id', eventId)
+    .eq('status', 'registered');
+  return count ?? 0;
+}
+
+export async function registerForEvent(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    const eventId = req.params.id;
+    const { data: event } = await supabaseAdmin
+      .from('events')
+      .select('id, title')
+      .eq('id', eventId)
+      .single();
+
+    if (!event) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+
+    const { data: existing } = await supabaseAdmin
+      .from('event_registrations')
+      .select('id, status')
+      .eq('event_id', eventId)
+      .eq('user_id', req.user.id)
+      .maybeSingle();
+
+    if (existing) {
+      if (existing.status === 'registered') {
+        return res.status(409).json({ error: 'You are already registered for this event' });
+      }
+
+      // Re-register cleanly if previously cancelled
+      const { data: reactivated, error: updateError } = await supabaseAdmin
+        .from('event_registrations')
+        .update({
+          status: 'registered',
+          attended: false,
+          registered_at: new Date().toISOString(),
+        })
+        .eq('id', existing.id)
+        .select('id, event_id, user_id, status, attended, registered_at')
+        .single();
+
+      if (updateError) {
+        return res.status(500).json({ error: 'Failed to re-register for event' });
+      }
+
+      const registeredCount = await getLiveRegisteredCount(eventId);
+      return res.status(201).json({
+        message: `Registered for ${event.title}`,
+        registration: reactivated,
+        registered_count: registeredCount,
+      });
+    }
+
+    const { data: created, error: insertError } = await supabaseAdmin
+      .from('event_registrations')
+      .insert({
+        event_id: eventId,
+        user_id: req.user.id,
+        status: 'registered',
+        attended: false,
+      })
+      .select('id, event_id, user_id, status, attended, registered_at')
+      .single();
+
+    if (insertError) {
+      if (insertError.code === '23505') {
+        return res.status(409).json({ error: 'Duplicate event registration blocked' });
+      }
+      return res.status(400).json({ error: 'Failed to register for event', details: insertError.message });
+    }
+
+    const registeredCount = await getLiveRegisteredCount(eventId);
+    return res.status(201).json({
+      message: `Registered for ${event.title}`,
+      registration: created,
+      registered_count: registeredCount,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function cancelEventRegistration(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    const eventId = req.params.id;
+    const { data: existing } = await supabaseAdmin
+      .from('event_registrations')
+      .select('id, status')
+      .eq('event_id', eventId)
+      .eq('user_id', req.user.id)
+      .maybeSingle();
+
+    if (!existing || existing.status !== 'registered') {
+      return res.status(404).json({ error: 'Active registration not found for this event' });
+    }
+
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from('event_registrations')
+      .update({
+        status: 'cancelled',
+        attended: false,
+      })
+      .eq('id', existing.id)
+      .select('id, event_id, user_id, status, attended, registered_at, updated_at')
+      .single();
+
+    if (updateError) {
+      return res.status(500).json({ error: 'Failed to cancel registration', details: updateError.message });
+    }
+
+    const registeredCount = await getLiveRegisteredCount(eventId);
+    return res.json({
+      message: 'Event registration cancelled',
+      registration: updated,
+      registered_count: registeredCount,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getMyEventRegistrations(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from('event_registrations')
+      .select(
+        'id, event_id, status, attended, registered_at, updated_at, events(id, title, event_date, event_time, location, description, clubs(id, name))'
+      )
+      .eq('user_id', req.user.id)
+      .order('registered_at', { ascending: false });
+
+    if (error) {
+      return res.status(500).json({
+        error: 'Failed to load your event registrations',
+        details: error.message,
+      });
+    }
+
+    return res.json({ registrations: data || [] });
+  } catch (err) {
+    return next(err);
+  }
+}

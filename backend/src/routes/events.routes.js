@@ -6,12 +6,32 @@ import {
   listBoardEvents,
   createEvent,
   updateEvent,
+  registerForEvent,
+  cancelEventRegistration,
+  getMyEventRegistrations,
 } from '../controllers/events.controller.js';
 
 const router = Router();
 
-// Public-to-authenticated event catalog (WBS 4.3.1)
+// Public-to-authenticated event catalog & personal registrations (WBS 4.3.1 / AC3)
 router.get('/', requireAuth, listEvents);
+router.get('/my-registrations', requireAuth, getMyEventRegistrations);
+
+// One-click registration & cancellation with live attendee count + duplicate guard
+router.post(
+  '/:id/register',
+  requireAuth,
+  requireRole(ROLES.STUDENT, ROLES.BOARD_MEMBER),
+  requireValidUuidParam('id'),
+  registerForEvent
+);
+router.delete(
+  '/:id/register',
+  requireAuth,
+  requireRole(ROLES.STUDENT, ROLES.BOARD_MEMBER),
+  requireValidUuidParam('id'),
+  cancelEventRegistration
+);
 
 // Club board direct event management (own club only — no approval workflow per Scope §4.5)
 router.get('/board', requireAuth, requireRole(ROLES.BOARD_MEMBER), listBoardEvents);
