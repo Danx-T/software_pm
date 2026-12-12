@@ -12,6 +12,9 @@ import MyMembershipsPage from './pages/memberships/MyMembershipsPage.jsx';
 import BoardMembershipQueuePage from './pages/memberships/BoardMembershipQueuePage.jsx';
 import BoardSurveyBuilderPage from './pages/surveys/BoardSurveyBuilderPage.jsx';
 import StudentSurveysPage from './pages/surveys/StudentSurveysPage.jsx';
+import EventsListPage from './pages/events/EventsListPage.jsx';
+import MyRegistrationsPage from './pages/events/MyRegistrationsPage.jsx';
+import BoardEventsAttendancePage from './pages/events/BoardEventsAttendancePage.jsx';
 
 function ModulePlaceholder({ title, wbs, description }) {
   return (
@@ -137,11 +140,7 @@ export default function App() {
           path="/events"
           element={
             <ProtectedRoute allowedRoles={['student', 'board_member']}>
-              <ModulePlaceholder
-                wbs="4.3.1"
-                title="Yaklaşan Etkinlikler"
-                description="Tek tıkla etkinlik kaydı ve iptal."
-              />
+              <EventsListPage />
             </ProtectedRoute>
           }
         />
@@ -149,11 +148,7 @@ export default function App() {
           path="/my-registrations"
           element={
             <ProtectedRoute allowedRoles={['student', 'board_member']}>
-              <ModulePlaceholder
-                wbs="4.3.1"
-                title="Etkinlik Kayıtlarım"
-                description="Kayıt olduğunuz tüm etkinlikler."
-              />
+              <MyRegistrationsPage />
             </ProtectedRoute>
           }
         />
@@ -161,11 +156,7 @@ export default function App() {
           path="/board/events"
           element={
             <ProtectedRoute allowedRoles={['board_member']}>
-              <ModulePlaceholder
-                wbs="4.3.1"
-                title="Etkinlik Yönetimi ve Yoklama"
-                description="Yalnızca Kulüp Yönetimi erişimi: etkinlik ekleme ve yoklama işaretleme."
-              />
+              <BoardEventsAttendancePage />
             </ProtectedRoute>
           }
         />
