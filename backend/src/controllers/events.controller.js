@@ -402,3 +402,139 @@ export async function getMyEventRegistrations(req, res, next) {
     return next(err);
   }
 }
+
+export async function getEventAttendanceList(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    const eventId = req.params.id;
+    const { data: event, error: evError } = await supabaseAdmin
+      .from('events')
+      .select('id, club_id, title, event_date, event_time, location')
+      .eq('id', eventId)
+      .single();
+
+    if (evError || !event) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+
+    if (
+      req.user.role === 'board_member' &&
+      (!req.user.board_club_id || event.club_id !== req.user.board_club_id)
+    ) {
+      return res.status(403).json({
+        error: 'Access denied: you can only view attendance for your own club events',
+      });
+    }
+
+    const { data: attendees, error: attError } = await supabaseAdmin
+      .from('event_registrations')
+      .select('id, user_id, status, attended, registered_at, users:user_id(id, full_name, email)')
+      .eq('event_id', eventId)
+      .eq('status', 'registered')
+      .order('registered_at', { ascending: true });
+
+    if (attError) {
+      return res.status(500).json({ error: 'Failed to load attendance sheet', details: attError.message });
+    }
+
+    const list = attendees || [];
+    const attendedCount = list.filter((a) => a.attended).length;
+
+    return res.json({
+      event,
+      attendees: list,
+      summary: {
+        registered_count: list.length,
+        attended_count: attendedCount,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function saveEventAttendance(req, res, next) {
+  try {
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return res.status(503).json({ error: 'Database service is not configured' });
+    }
+
+    const eventId = req.params.id;
+    const entries = req.body?.entries;
+
+    if (!Array.isArray(entries) || entries.length === 0) {
+      return res.status(400).json({
+        error: 'Provide a non-empty entries array: [{ registration_id, attended }]',
+      });
+    }
+
+    const { data: event, error: evError } = await supabaseAdmin
+      .from('events')
+      .select('id, club_id, title')
+      .eq('id', eventId)
+      .single();
+
+    if (evError || !event) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+
+    if (!req.user.board_club_id || event.club_id !== req.user.board_club_id) {
+      return res.status(403).json({
+        error: 'Access denied: you can only mark attendance for your own club events',
+      });
+    }
+
+    let updatedCount = 0;
+
+    for (const item of entries) {
+      if (!item || typeof item.registration_id !== 'string' || typeof item.attended !== 'boolean') {
+        return res.status(400).json({
+          error: 'Each attendance entry requires string registration_id and boolean attended',
+        });
+      }
+
+      const { data: updatedRow, error: updErr } = await supabaseAdmin
+        .from('event_registrations')
+        .update({ attended: item.attended })
+        .eq('id', item.registration_id)
+        .eq('event_id', eventId)
+        .eq('status', 'registered')
+        .select('id')
+        .maybeSingle();
+
+      if (updErr) {
+        return res.status(500).json({
+          error: 'Failed while saving attendance checklist',
+          details: updErr.message,
+        });
+      }
+
+      if (updatedRow) {
+        updatedCount += 1;
+      }
+    }
+
+    const { data: finalRows } = await supabaseAdmin
+      .from('event_registrations')
+      .select('attended')
+      .eq('event_id', eventId)
+      .eq('status', 'registered');
+
+    const registeredCount = (finalRows || []).length;
+    const attendedCount = (finalRows || []).filter((r) => r.attended).length;
+
+    return res.json({
+      message: 'Attendance checklist saved successfully',
+      updated_count: updatedCount,
+      summary: {
+        registered_count: registeredCount,
+        attended_count: attendedCount,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}

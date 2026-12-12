@@ -9,6 +9,8 @@ import {
   registerForEvent,
   cancelEventRegistration,
   getMyEventRegistrations,
+  getEventAttendanceList,
+  saveEventAttendance,
 } from '../controllers/events.controller.js';
 
 const router = Router();
@@ -42,6 +44,22 @@ router.patch(
   requireRole(ROLES.BOARD_MEMBER),
   requireValidUuidParam('id'),
   updateEvent
+);
+
+// Event attendance checklist (board own club; staff read-only on GET)
+router.get(
+  '/:id/attendance',
+  requireAuth,
+  requireRole(ROLES.BOARD_MEMBER, ROLES.STAFF),
+  requireValidUuidParam('id'),
+  getEventAttendanceList
+);
+router.patch(
+  '/:id/attendance',
+  requireAuth,
+  requireRole(ROLES.BOARD_MEMBER),
+  requireValidUuidParam('id'),
+  saveEventAttendance
 );
 
 export default router;
