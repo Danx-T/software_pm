@@ -25,3 +25,26 @@
 - **CI / Staging Pipeline:** GitHub Actions CI green on `dev` (`backend` syntax check + `frontend` Vite build passing).
 - **Key Risks Monitored:** `R-01` (weekly load kept ≤6.0h/member), `R-03` (0 out-of-scope additions), `R-04` (KVKK data minimization verified across all 7 SQL tables), `R-08` (Supabase EU health check verified active).
 - **Readiness for Sprint 2:** Schema SQL, RLS policies, and UI component specs are signed off; squad is ready to start full-stack implementation (`3.2.1`, `4.1.1`, `4.1.2`).
+
+---
+
+## Sprint 2 Review & Architecture Freeze — Weeks 7–8 (Days 30–40)
+
+- **Sprint Goal:** Deliver core infrastructure & first 3 working MVP modules (`3.2.1` Auth/3-Role RBAC/KVKK, `4.1.1` Club Management, `4.1.2` Membership Flow) and pass the **Week 8 Architecture Freeze Gate**.
+- **Planned vs. Completed:** `16 SP / 30h` planned → **`16 SP / 30h` completed (100%)**.
+- **Milestone 2 Confirmation (Week 7 / Day 35):** Milestone 2 Planning Baseline (`WBS 1.1.2`) submitted on schedule (`AC8` on track).
+
+### Completed Work Packages & Pull Requests
+
+| WBS ID | Deliverable | Lead | Linked Issue | Merged Branch | Status |
+| --- | --- | --- | --- | --- | --- |
+| `3.2.1` | 7 SQL Tables + RLS Applied to Supabase EU, Auth/RBAC Middleware, KVKK Signup/Delete & Role UI | `MT` | `#7` (Closed) | `feat/3.2.1-auth-rbac → dev` | Done |
+| `4.1.1` | Club Profile CRUD, Staff Board Assignment API, Route Locks, 5 Seeded Clubs & Directory/Staff UI | `DT` | `#8` (Closed) | `feat/4.1.1-club-profiles → dev` | Done |
+| `4.1.2` | Membership Apply/Review/Deactivate API, Duplicate Guard, State Machine, E2E Flow Test & Queue UI | `DD` | `#9` (Closed) | `feat/4.1.2-membership-flow → dev` | Done |
+
+### Architecture Freeze Decision (Week 8 / Day 40 Gate)
+
+- **Frozen Database Schema:** All 7 PostgreSQL tables (`users`, `clubs`, `memberships`, `surveys`, `survey_responses`, `events`, `event_registrations`) and RLS policies are live and verified on Supabase EU (`eu-central-1`). No breaking schema changes are permitted in Sprints 3–4 without CCB review.
+- **Frozen Security & KVKK Architecture:** Supabase Managed Auth JWT verification, 3-role RBAC middleware (`student`, `board_member`, `staff`), club-level isolation (`board_club_id`), KVKK consent logging, and self-service account erasure (`erase_user_personal_data`) passed live E2E verification (`AC5`, `AC7`).
+- **Frozen Frontend Architecture:** React 18 + Vite + React Router v6 + `AuthContext` + responsive role-based `Navbar` and `ProtectedRoute` passing CI builds cleanly.
+- **Readiness for Sprint 3:** Squad splits cleanly into two parallel tracks (`MT + DD` on `4.2.1` Survey Engine; `DT + DD` on `4.3.1` Events & Attendance) before converging on `4.4.1` Reports & UTF-8 BOM CSV Export.
