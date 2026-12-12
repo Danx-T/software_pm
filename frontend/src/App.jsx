@@ -6,6 +6,8 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import SignupPage from './pages/auth/SignupPage.jsx';
 import AccountSettingsPage from './pages/auth/AccountSettingsPage.jsx';
+import ClubDirectoryPage from './pages/clubs/ClubDirectoryPage.jsx';
+import StaffClubManagementPage from './pages/clubs/StaffClubManagementPage.jsx';
 
 function ModulePlaceholder({ title, wbs, description }) {
   return (
@@ -83,11 +85,7 @@ export default function App() {
           path="/clubs"
           element={
             <ProtectedRoute>
-              <ModulePlaceholder
-                wbs="4.1.1"
-                title="Kulüp Rehberi"
-                description="Tüm aktif öğrenci kulüplerinin profilleri ve faaliyet alanları."
-              />
+              <ClubDirectoryPage />
             </ProtectedRoute>
           }
         />
@@ -95,11 +93,7 @@ export default function App() {
           path="/staff/clubs"
           element={
             <ProtectedRoute allowedRoles={['staff']}>
-              <ModulePlaceholder
-                wbs="4.1.1"
-                title="SKS Kulüp ve Yönetici Yönetimi"
-                description="Yalnızca SKS/Personel erişimi: kulüp ekleme, düzenleme ve yönetici atama."
-              />
+              <StaffClubManagementPage />
             </ProtectedRoute>
           }
         />
