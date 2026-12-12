@@ -1,35 +1,78 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { apiRequest } from '../../services/api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+
+const STATUS_META = {
+  pending: { label: 'Başvuru Beklemede', className: 'badge badge-warning' },
+  active: { label: 'Aktif Üye', className: 'badge badge-success' },
+  rejected: { label: 'Reddedildi', className: 'badge badge-danger' },
+  inactive: { label: 'Pasif Üyelik', className: 'badge badge-muted' },
+};
 
 export default function ClubDirectoryPage() {
+  const { user } = useAuth();
+  const canApply = user?.role === 'student' || user?.role === 'board_member';
+
   const [clubs, setClubs] = useState([]);
+  const [myMemberships, setMyMemberships] = useState({});
   const [search, setSearch] = useState('');
   const [selectedClub, setSelectedClub] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [applyingId, setApplyingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const loadDirectory = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const requests = [apiRequest('/clubs')];
+      if (canApply) {
+        requests.push(apiRequest('/memberships/me'));
+      }
+
+      const [clubsRes, memRes] = await Promise.all(requests);
+      setClubs(clubsRes.clubs || []);
+
+      if (memRes?.memberships) {
+        const map = {};
+        for (const m of memRes.memberships) {
+          map[m.club_id] = m;
+        }
+        setMyMemberships(map);
+      }
+    } catch (err) {
+      setError(err.message || 'Kulüpler yüklenemedi.');
+    } finally {
+      setLoading(false);
+    }
+  }, [canApply]);
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    apiRequest('/clubs')
-      .then((data) => {
-        if (active) {
-          setClubs(data.clubs || []);
-          setError('');
-        }
-      })
-      .catch((err) => {
-        if (active) setError(err.message || 'Kulüpler yüklenemedi.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    loadDirectory();
+  }, [loadDirectory]);
 
-    return () => {
-      active = false;
-    };
-  }, []);
+  const handleApply = async (clubId) => {
+    setError('');
+    setSuccess('');
+    setApplyingId(clubId);
+    try {
+      const res = await apiRequest('/memberships/apply', {
+        method: 'POST',
+        body: { club_id: clubId },
+      });
+      setSuccess(res.message || 'Kulüp başvurunuz alındı.');
+      setMyMemberships((prev) => ({
+        ...prev,
+        [clubId]: res.membership,
+      }));
+    } catch (err) {
+      setError(err.message || 'Başvuru gönderilemedi.');
+    } finally {
+      setApplyingId(null);
+    }
+  };
 
   const openDetail = async (clubId) => {
     setDetailLoading(true);
@@ -59,7 +102,7 @@ export default function ClubDirectoryPage() {
         <div>
           <h2>Kulüp Rehberi</h2>
           <p className="text-muted">
-            Üniversitedeki aktif öğrenci kulüplerini, açıklamalarını ve faaliyet alanlarını inceleyin.
+            Aktif öğrenci kulüplerini inceleyin ve ilginizi çeken kulüplere tek tıkla başvurun.
           </p>
         </div>
 
@@ -73,44 +116,73 @@ export default function ClubDirectoryPage() {
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+      {success && <div className="alert alert-success">{success}</div>}
 
       {loading ? (
         <div className="card">Kulüpler yükleniyor...</div>
       ) : filtered.length === 0 ? (
         <div className="card text-muted">Aramanıza uygun aktif kulüp bulunamadı.</div>
       ) : (
-        <div className="card-grid">
-          {filtered.map((club) => (
-            <article key={club.id} className="card club-card">
-              <div>
-                <h3>{club.name}</h3>
-                <p className="text-muted" style={{ marginTop: '0.4rem' }}>
-                  {club.description}
-                </p>
+        <div className="card-grid" style={{ marginTop: '1rem' }}>
+          {filtered.map((club) => {
+            const mem = myMemberships[club.id];
+            const statusMeta = mem ? STATUS_META[mem.status] : null;
+            const isBlocked = mem && (mem.status === 'pending' || mem.status === 'active');
 
-                {(club.activity_areas || []).length > 0 && (
-                  <div className="chip-row">
-                    {club.activity_areas.map((area) => (
-                      <span key={area} className="chip">
-                        {area}
-                      </span>
-                    ))}
+            return (
+              <article key={club.id} className="card club-card">
+                <div>
+                  <div className="card-title-row">
+                    <h3>{club.name}</h3>
+                    {statusMeta && <span className={statusMeta.className}>{statusMeta.label}</span>}
                   </div>
-                )}
-              </div>
+                  <p className="text-muted" style={{ marginTop: '0.4rem' }}>
+                    {club.description}
+                  </p>
 
-              <div className="club-card-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-full"
-                  onClick={() => openDetail(club.id)}
-                  disabled={detailLoading}
-                >
-                  Detayları İncele
-                </button>
-              </div>
-            </article>
-          ))}
+                  {(club.activity_areas || []).length > 0 && (
+                    <div className="chip-row">
+                      {club.activity_areas.map((area) => (
+                        <span key={area} className="chip">
+                          {area}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="club-card-footer">
+                  {canApply && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-full"
+                      disabled={isBlocked || applyingId === club.id}
+                      onClick={() => handleApply(club.id)}
+                    >
+                      {applyingId === club.id
+                        ? 'Başvuruluyor...'
+                        : mem?.status === 'active'
+                          ? 'Aktif Üyesiniz'
+                          : mem?.status === 'pending'
+                            ? 'Başvuru Beklemede'
+                            : mem
+                              ? 'Tekrar Başvur'
+                              : 'Kulübe Başvur'}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-full"
+                    onClick={() => openDetail(club.id)}
+                    disabled={detailLoading}
+                  >
+                    Detayları İncele
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
